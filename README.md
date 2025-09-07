@@ -1,6 +1,6 @@
-# Web Paint
+# Sync Draw
 
-Web Paint is a real-time collaborative drawing application that allows users to draw together on a shared canvas and communicate via voice chat. It uses WebRTC for real-time voice communication and Socket.io for managing real-time drawing.
+Sync Draw is a real-time collaborative drawing application that allows users to draw together on a shared canvas and communicate via voice chat. It uses WebRTC for real-time voice communication and Socket.io for managing real-time drawing.
 
 ## Features
 - Real-time drawing on shared canvas
@@ -13,7 +13,7 @@ Web Paint is a real-time collaborative drawing application that allows users to 
 1. Clone the repository:
 
    ```bash
-   git clone https://github.com/adarshsharma7/web-paint.git
+   git clone https://github.com/adarshsharma7/SyncDraw.git
 
 2. Navigate to the project directory:
    cd web-paint
