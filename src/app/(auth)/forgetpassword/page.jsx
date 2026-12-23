@@ -19,6 +19,8 @@ function ForgetPasswordComponent() {
   const changePassword = async () => {
     if (password.newPassword.length < 6) {
       setMessage("Password must be 6 characters");
+    } else if (password.newPassword !== password.confirmPassword) {
+      setMessage("Passwords do not match");
     } else {
       setProcessing(true);
       try {
@@ -41,7 +43,7 @@ function ForgetPasswordComponent() {
     } else {
       setMessage("");
     }
-  }, [password.confirmPassword]);
+  }, [password.newPassword, password.confirmPassword]);
 
   if (!token) {
     return <p>Loading...</p>; // Optionally show loading if token is missing
@@ -50,7 +52,7 @@ function ForgetPasswordComponent() {
   return (
     <div className="w-full h-screen flex justify-center items-center flex-col gap-3 bg-slate-500">
       <div>
-        <img src="/images/download.jpeg" alt="YoutubeImg" />
+        <img src="/sync-draw-logo.ico" alt="Sync Draw Logo" className="h-20 w-auto" />
       </div>
       <h1 className={`text-center ${message || processing ? "" : "invisible"}`}>
         {processing ? "Processing..." : message ? message : "a"}
@@ -77,8 +79,8 @@ function ForgetPasswordComponent() {
           e.preventDefault();
           changePassword();
         }}
-        hidden={message === "Password is reset Succesfully"} 
-        className="bg-blue-800 text-white"
+        hidden={message === "Password is reset successfully"} 
+        className="bg-blue-800 text-white px-4 py-2 rounded"
       >
         {password.newPassword === password.confirmPassword ? "Change Password" : ""}
       </button>

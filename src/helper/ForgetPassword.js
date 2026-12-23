@@ -6,8 +6,9 @@ import {transport}from '@/lib/resend'
 export async function ForgetPasswordVerification(email, username, hashedToken) {
   try {
   
-    // Generate the password reset link (assuming you use a route to handle the reset)
-    const resetLink = `https://syncdraw.netlify.app/forgetpassword?token=${hashedToken}`;
+    // Generate the password reset link
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+    const resetLink = `${baseUrl}/forgetpassword?token=${encodeURIComponent(hashedToken)}`;
 
     // Send the email
     await transport.sendMail({

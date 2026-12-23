@@ -59,8 +59,11 @@ app.prepare().then(() => {
     socket.on("answerCall", ({ answer, to }) => {
       io.to(to).emit("callAnswered", { answer });
     });
-    socket.on("callDurationOn", () => {
-      io.emit("callDurationON")
+    socket.on("callDurationOn", (roomId) => {
+      const targetRoom = roomId || socket.roomId;
+      if (targetRoom) {
+        io.to(targetRoom).emit("callDurationON");
+      }
     });
 
     socket.on("iceCandidate", ({ candidate, to }) => {
@@ -85,8 +88,9 @@ app.prepare().then(() => {
       socket.to(roomId).emit("drawShape", { startX, startY, x, y, drawingMode, color, brushSize });
     });
     socket.on("allow-decline-drawing", ({ frndDrawing }) => {
-      socket.to(socket.roomId).emit("allow-decline-drawing", { frndDrawing });
-
+      if (socket.roomId) {
+        socket.to(socket.roomId).emit("allow-decline-drawing", { frndDrawing });
+      }
     })
 
     socket.on("userName", (data) => {

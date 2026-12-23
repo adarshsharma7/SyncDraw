@@ -3,9 +3,15 @@ import { dbConnect } from '@/dbConfig/dbConfig';
 import User from '@/models/userModel';
 import jwt from 'jsonwebtoken';
 
-export async function GET(req) {
-    const cookies = req.cookies;  
+const clearTokenResponse = (message) => {
+  const res = NextResponse.json({ success: false, message }, { status: 401 });
+  const secureFlag = process.env.NODE_ENV === 'production' ? ' Secure;' : '';
+  res.headers.set('Set-Cookie', `token=; HttpOnly;${secureFlag} Path=/; Max-Age=0; SameSite=Lax;`);
+  return res;
+};
 
+export async function GET(req) {
+  const cookies = req.cookies;
 
   if (!cookies) {
     return NextResponse.json({
@@ -15,31 +21,31 @@ export async function GET(req) {
   }
 
   const token = cookies.get('token')?.value;
- if(!token){
-  return NextResponse.json({
-    success: false,
-    message: "No token provided"
-  }, { status: 401 });
- }
+  if (!token) {
+    return NextResponse.json({
+      success: false,
+      message: "No token provided"
+    }, { status: 401 });
+  }
+
+  let decoded;
+  try {
+    decoded = jwt.verify(token, process.env.JWT_SECRET);
+  } catch {
+    return clearTokenResponse("Invalid or expired token");
+  }
+
+  if (!decoded || !decoded.id) {
+    return clearTokenResponse("Invalid Token");
+  }
 
   try {
     await dbConnect();
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-    if (!decoded) {
-      return NextResponse.json({
-        success: false,
-        message: "Invalid Token"
-      }, { status: 401 });
-    }
 
     const user = await User.findById(decoded.id).select('fullName avatar username');
 
     if (!user) {
-      return NextResponse.json({
-        success: true,
-        message: "User not found"
-      }, { status: 200 });
+      return clearTokenResponse("User not found");
     }
 
     return NextResponse.json({

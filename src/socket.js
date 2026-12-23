@@ -2,7 +2,14 @@
 
 import { io } from "socket.io-client";
 
-export const socket = io("https://webpaintwebsocketserver.onrender.com");
+const socketUrl =
+  process.env.NEXT_PUBLIC_SOCKET_URL ||
+  (typeof window !== "undefined" &&
+  (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
+    ? undefined
+    : "https://webpaintwebsocketserver.onrender.com");
+
+export const socket = socketUrl ? io(socketUrl) : io();
 //now- "https://webpaint.up.railway.app"
 //"https://webpaintwebsocketserver-production.up.railway.app"
 

@@ -1,4 +1,3 @@
-import { Zen_Tokyo_Zoo } from 'next/font/google'
 import {z} from 'zod'
 
 export const usernameSchemaType=z.object({

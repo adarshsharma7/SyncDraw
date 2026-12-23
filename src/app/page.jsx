@@ -38,6 +38,8 @@ function PaintContent() {
   const touchCanvasRef = useRef(null);
   let peerConnection = useRef(null);
   let callTimer = useRef(null);
+  const frndNameRef = useRef("");
+  const roomIdRef = useRef("");
 
 
   const { toast } = useToast();
@@ -89,6 +91,14 @@ function PaintContent() {
 
 
   const { ping, status, getSignalLevel } = usePingMonitor(frndName ? socket : null);
+
+  useEffect(() => {
+    frndNameRef.current = frndName;
+  }, [frndName]);
+
+  useEffect(() => {
+    roomIdRef.current = roomId;
+  }, [roomId]);
 
 
 
@@ -175,61 +185,55 @@ function PaintContent() {
 
 
   useEffect(() => {
-    socket.emit("userName", { roomId, name: user?.fullName })
+    if (roomId) {
+      socket.emit("userName", { roomId, name: user?.fullName });
+      socket.emit("setIsTwoCanvas", { roomId, isTwoCanvas });
+    }
 
     socket.on("newUserJoined", ({ frndSocketId }) => {
-      setFriendSocketId(frndSocketId)
-      setIsFrndDisconnected(false)
-      setShowCallPopup(true)
-      socket.emit("userName", { roomId, name: user.fullName })
-    })
+      setFriendSocketId(frndSocketId);
+      setIsFrndDisconnected(false);
+      setShowCallPopup(true);
+      if (roomId) {
+        socket.emit("userName", { roomId, name: user?.fullName });
+      }
+    });
     socket.on("frndCursorXY", (data) => {
       const { x, y } = data;
-      setFrndcursorXY({ x, y })
-    })
-
-    socket.emit("setIsTwoCanvas", { roomId, isTwoCanvas })
+      setFrndcursorXY({ x, y });
+    });
 
     socket.on("recieveMsg", ({ msgInput, socketId }) => {
-
       if (socketId != socket.id) {
-        // Automatically hide notification after 3 seconds
-        setNotificationMessage(`${frndName} : ${msgInput}`);
+        setNotificationMessage(`${frndNameRef.current || "Friend"} : ${msgInput}`);
         setShowNotification({ notification: true, isFrndMsg: true });
 
         setTimeout(() => {
           setShowNotification({ notification: false, isFrndMsg: false });
-        }, 4000)
-
+        }, 4000);
       }
-
-
-    })
+    });
 
     socket.on("isTwoCanvas", ({ isTwoCanvas, socketId }) => {
       if (socketId != socket.id) {
-        setIsTwoCanvas(isTwoCanvas)
+        setIsTwoCanvas(isTwoCanvas);
 
-        setNotificationMessage(`${frndName} has ${isTwoCanvas ? "split" : "merged"} the screen`);
+        setNotificationMessage(`${frndNameRef.current || "Friend"} has ${isTwoCanvas ? "split" : "merged"} the screen`);
         setShowNotification({ notification: true, isFrndMsg: false });
-
-        // Automatically hide notification after 3 seconds
 
         setTimeout(() => {
           setShowNotification({ notification: false, isFrndMsg: false });
-        }, 4000)
+        }, 4000);
       }
+    });
 
-
-
-      return () => {
-        socket.off("isTwoCanvas");
-      };
-
-    })
-
-
-  }, [roomId, user, isTwoCanvas])
+    return () => {
+      socket.off("newUserJoined");
+      socket.off("frndCursorXY");
+      socket.off("recieveMsg");
+      socket.off("isTwoCanvas");
+    };
+  }, [roomId, user, isTwoCanvas]);
 
 
   useEffect(() => {
@@ -291,6 +295,11 @@ function PaintContent() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.beginPath(); // Reset path after clear
     });
+
+    return () => {
+      socket.off("undo");
+      socket.off("clear");
+    };
   }, []);
 
 
@@ -301,7 +310,7 @@ function PaintContent() {
     }
     const handleResize = () => setWindowWidth(window.innerWidth);
     const handleTouchMove = (e) => {
-      if (touchCanvasRef.current && touchCanvasRef.current.contains(event.target)) {
+      if (touchCanvasRef.current && touchCanvasRef.current.contains(e.target)) {
         e.preventDefault(); // Prevent default behavior (scrolling, zooming)
       }
 
@@ -340,7 +349,7 @@ function PaintContent() {
 
       if (peerConnection.current) {
         await peerConnection.current.setRemoteDescription(new RTCSessionDescription(answer));
-        socket.emit("callDurationOn")
+        socket.emit("callDurationOn", roomIdRef.current);
       }
     });
     socket.on("callDurationON", () => {
@@ -366,7 +375,7 @@ function PaintContent() {
       setShowIncomingCall(false)
       endCallCleanup();
       if (socketId != socket.id) {
-        setNotificationMessage(`${frndName} ended the call`);
+        setNotificationMessage(`${frndNameRef.current || "Friend"} ended the call`);
         setShowNotification({ notification: true, isFrndMsg: false });
         // Automatically hide notification after 3 seconds
         {
@@ -387,6 +396,7 @@ function PaintContent() {
     return () => {
       socket.off("receiveCall");
       socket.off("callAnswered");
+      socket.off("callDurationON");
       socket.off("receiveIceCandidate");
       socket.off("callEnded");
       socket.off("callDeclined");
@@ -396,7 +406,9 @@ function PaintContent() {
 
 
   const startCallTimer = () => {
-
+    if (callTimer.current) {
+      clearInterval(callTimer.current);
+    }
     setCallDuration(0); // Reset duration before starting
     callTimer.current = setInterval(() => {
       setCallDuration((prevDuration) => prevDuration + 1);
@@ -452,42 +464,52 @@ function PaintContent() {
     };
 
 
-    if (!peerConnection.current) peerConnection.current = new RTCPeerConnection(iceConfiguration);
-    const audioConstraints = {
-      audio: {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true
-      }
-    };
-    const stream = await navigator.mediaDevices.getUserMedia(audioConstraints);
-    stream.getTracks().forEach((track) => peerConnection.current.addTrack(track, stream));
+    try {
+      if (!peerConnection.current) peerConnection.current = new RTCPeerConnection(iceConfiguration);
+      const audioConstraints = {
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true
+        }
+      };
+      const stream = await navigator.mediaDevices.getUserMedia(audioConstraints);
+      stream.getTracks().forEach((track) => peerConnection.current.addTrack(track, stream));
 
-    peerConnection.current.onicecandidate = (event) => {
-      if (event.candidate) {
-        socket.emit("iceCandidate", { candidate: event.candidate, to: friendSocketId });
-      }
-    };
+      peerConnection.current.onicecandidate = (event) => {
+        if (event.candidate) {
+          socket.emit("iceCandidate", { candidate: event.candidate, to: friendSocketId });
+        }
+      };
 
-    peerConnection.current.ontrack = (event) => {
-      const audio = document.getElementById("remoteAudio");
-      audio.srcObject = event.streams[0];
-    };
+      peerConnection.current.ontrack = (event) => {
+        const audio = document.getElementById("remoteAudio");
+        audio.srcObject = event.streams[0];
+      };
 
-    const offer = await peerConnection.current.createOffer();
-    await peerConnection.current.setLocalDescription(offer);
+      const offer = await peerConnection.current.createOffer();
+      await peerConnection.current.setLocalDescription(offer);
 
-    socket.emit("callUser", { roomId, offer });
-    setCallActive(true); // Mark call as active
-    setShowCallPopup(false)
+      socket.emit("callUser", { roomId, offer });
+      setCallActive(true); // Mark call as active
+      setShowCallPopup(false);
+    } catch (error) {
+      console.error("Error initiating call:", error);
+      endCallCleanup();
+      toast({
+        title: "Call Error",
+        description: "Microphone permission denied or unavailable.",
+        variant: "destructive",
+      });
+    }
   };
 
 
   // Accept or Decline Call functions
   const acceptCall = async () => {
     setShowIncomingCall(false);
-    setCallActive(true)
-    setShowCallPopup(false)
+    setCallActive(true);
+    setShowCallPopup(false);
 
     // const configuration = {
     //   iceServers: [
@@ -514,37 +536,47 @@ function PaintContent() {
       iceCandidatePoolSize: 10
     };
 
-    peerConnection.current = new RTCPeerConnection(iceConfiguration);
+    try {
+      peerConnection.current = new RTCPeerConnection(iceConfiguration);
 
-    // Add media tracks (audio in this case)
-    const audioConstraints = {
-      audio: {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true
+      // Add media tracks (audio in this case)
+      const audioConstraints = {
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true
+        }
+      };
+      const stream = await navigator.mediaDevices.getUserMedia(audioConstraints);
+      stream.getTracks().forEach(track => peerConnection.current.addTrack(track, stream));
+
+      peerConnection.current.onicecandidate = (event) => {
+        if (event.candidate) {
+          socket.emit("iceCandidate", { candidate: event.candidate, to: callerSocketId });
+        }
+      };
+
+      peerConnection.current.ontrack = (event) => {
+        const audio = document.getElementById("remoteAudio");
+        audio.srcObject = event.streams[0];
+      };
+
+      // Ensure the offer is set first
+      if (receivedOffer && peerConnection.current.signalingState === "stable") {
+        await peerConnection.current.setRemoteDescription(new RTCSessionDescription(receivedOffer));
+        const answer = await peerConnection.current.createAnswer();
+        await peerConnection.current.setLocalDescription(answer);
+
+        socket.emit("answerCall", { roomId, answer, to: callerSocketId });
       }
-    };
-    const stream = await navigator.mediaDevices.getUserMedia(audioConstraints);
-    stream.getTracks().forEach(track => peerConnection.current.addTrack(track, stream));
-
-    peerConnection.current.onicecandidate = (event) => {
-      if (event.candidate) {
-        socket.emit("iceCandidate", { candidate: event.candidate, to: callerSocketId });
-      }
-    };
-
-    peerConnection.current.ontrack = (event) => {
-      const audio = document.getElementById("remoteAudio");
-      audio.srcObject = event.streams[0];
-    };
-
-    // Ensure the offer is set first
-    if (receivedOffer && peerConnection.current.signalingState === "stable") {
-      await peerConnection.current.setRemoteDescription(new RTCSessionDescription(receivedOffer));
-      const answer = await peerConnection.current.createAnswer();
-      await peerConnection.current.setLocalDescription(answer);
-
-      socket.emit("answerCall", { roomId, answer, to: callerSocketId });
+    } catch (error) {
+      console.error("Error accepting call:", error);
+      endCallCleanup();
+      toast({
+        title: "Call Error",
+        description: "Microphone permission denied or unavailable.",
+        variant: "destructive",
+      });
     }
   };
 
@@ -605,7 +637,7 @@ function PaintContent() {
 
   // Drawing function with modes
   const drawOnCanvas = (x, y, color, brushSize, isDrawing, isFrnd, frndDrawingMode) => {
-    if (isFrndDrawing) return;
+    if (!isFrnd && isFrndDrawing) return;
     const canvas = (canvasRef2.current && isFrnd) ? canvasRef2.current : canvasRef.current;
     if (!canvas) return;
 
@@ -1200,7 +1232,7 @@ function PaintContent() {
                       whiteSpace: "nowrap",
                     }}
                   >
-                    Friend is drawing... Please wait
+                   { `${frndName ? frndName : "Friend"} is drawing... Please wait`}
                   </div>
                 )}
 

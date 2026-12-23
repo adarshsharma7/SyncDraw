@@ -8,8 +8,11 @@ export async function POST(req) {
         await dbConnect()
         const { token, password } = await req.json();
 
-        // Find the user by forgetPasswordToken
-        let user = await User.findOne({ forgetPasswordToken: token });
+        // Find the user by forgetPasswordToken and verify expiry
+        let user = await User.findOne({
+          forgetPasswordToken: token,
+          forgetPasswordTokenExpiry: { $gt: Date.now() },
+        });
 
         if (!user) {
             return Response.json({

@@ -98,24 +98,41 @@ export default function SignInForm() {
   };
 
   const forgetPassword = async () => {
+    const credential = form.getValues("identifier");
+    if (!credential) {
+      toast({
+        title: 'Input Required',
+        description: 'Please enter your email or username first.',
+        variant: 'destructive',
+      });
+      return;
+    }
     try {
       setForgetPassLoading(true);
-      const response = await axios.post('api/users/forgetPassword', { credential: form.getValues("identifier") })
+      const response = await axios.post('/api/users/forgetPassword', { credential });
       if (response.data.success) {
         toast({
           title: 'Success',
           description: response.data.message,
         });
-      }
-
-      if (response.data.message == 'Email is already sent for change password') {
+      } else if (response.data.message === 'Email is already sent for change password') {
         toast({
           title: 'Success',
           description: response.data.message,
         });
+      } else {
+        toast({
+          title: 'Error',
+          description: response.data.message || 'Failed to send reset email',
+          variant: 'destructive',
+        });
       }
     } catch (error) {
-      console.log("something wrong", error);
+      toast({
+        title: 'Error',
+        description: error.response?.data?.message || 'Failed to send reset email',
+        variant: 'destructive',
+      });
     } finally {
       setForgetPassLoading(false);
     }

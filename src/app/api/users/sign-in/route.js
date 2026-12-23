@@ -68,7 +68,8 @@ export async function POST(req) {
         );
 
         // Set cookie options
-        res.headers.set('Set-Cookie', `token=${token}; HttpOnly; Secure; Path=/; Max-Age=${30 * 24 * 60 * 60}; SameSite=Strict;`);
+        const secureFlag = process.env.NODE_ENV === 'production' ? ' Secure;' : '';
+        res.headers.set('Set-Cookie', `token=${token}; HttpOnly;${secureFlag} Path=/; Max-Age=${30 * 24 * 60 * 60}; SameSite=Lax;`);
 
         return res;
 
